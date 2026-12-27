@@ -104,7 +104,6 @@ def one_dof_physics_model(inputs: SimInputs):
     # initalize time
     t = np.zeros(max_step + 1)
 
-
     # initialize height and velocity arrays
     h = np.zeros(max_step + 1)
     v = np.zeros(max_step + 1)
@@ -144,7 +143,6 @@ def one_dof_physics_model(inputs: SimInputs):
 
         else:
             drag_force = 0
-
 
         # gravity
         g_step = g * (earth_radii/ (earth_radii + h[i]))**2
