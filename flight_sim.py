@@ -4,6 +4,11 @@ from numpy.typing import NDArray
 import pandas as pd
 from scipy.constants import g, pi
 from ambiance import Atmosphere
+import matplotlib.pyplot as plt
+
+from sklearn.gaussian_process import GaussianProcessRegressor
+from sklearn.preprocessing import StandardScaler
+from sklearn.metrics import mean_squared_error, mean_absolute_error, r2_score
 
 @dataclass
 class SimInputs:
@@ -196,3 +201,58 @@ def one_dof_physics_model(inputs: SimInputs):
     )
 
     return outputs
+
+def GPR_model(X_train, y_train, X_test, y_test, kernel):
+
+    # scale training inputs
+    scaler = StandardScaler()
+    X_train_scaled = scaler.fit_transform(X_train)
+
+    # initalize model
+    gpr = GaussianProcessRegressor(kernel=kernel, n_restarts_optimizer=10, normalize_y=True, random_state=50)
+    gpr.fit(X_train_scaled, y_train)
+
+    # test model with test data
+    test_data_scaled = scaler.transform(X_test)
+    mean, std = gpr.predict(test_data_scaled, return_std=True)
+    rmse = np.sqrt(mean_squared_error(y_test, mean))
+    mae = mean_absolute_error(y_test, mean)
+    r2 = r2_score(y_test, mean)
+    residual = np.asarray(y_test) - mean
+
+
+    fig, ax = plt.subplots(2, 1, figsize=(7, 7))
+    fig.patch.set_facecolor("#191825")
+
+    for a in ax:
+        a.set_facecolor("#191825")
+        
+    ax[0].scatter(y_test, mean, color="#56B4E9", alpha=0.8)
+
+    lower = min(y_test.min(), mean.min())
+    upper = max(y_test.max(), mean.max())
+
+    ax[0].plot(
+        [lower, upper],
+        [lower, upper],
+        color="white",
+        linestyle="--",
+        linewidth=1.5
+    )
+
+    ax[0].set_xlabel("Simulated Apogee (km)")
+    ax[0].set_ylabel("Predicted Apogee (km)")
+    ax[0].set_title("GPR Predicted vs. Simulated Apogee")
+    ax[0].grid(True)
+
+    ax[1].scatter(y_test, residual, color="#009E73", alpha=0.8)
+    ax[1].axhline(y=0, color="white", linewidth=3)
+    ax[1].set_xlabel("Simulated Apogee (km)")
+    ax[1].set_ylabel("Residual (km)")
+    ax[1].set_title("Simulation - Prediction Residual (km)")
+    ax[1].grid(True)
+
+    fig.tight_layout()
+    plt.show()
+
+    return gpr.kernel_, mean, std, rmse, mae, r2
